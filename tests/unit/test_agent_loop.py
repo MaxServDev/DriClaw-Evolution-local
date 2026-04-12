@@ -69,6 +69,20 @@ async def test_resposta_sem_formato_react():
     assert "resposta direta" in result
 
 
+async def test_resposta_sem_react_com_tag_sistema_forca_correcao():
+    """Resposta livre com [SISTEMA_...] deve forçar nova iteração em ReAct."""
+    provider = MagicMock()
+    provider.complete = AsyncMock(side_effect=[
+        "Tudo certo!\n[SISTEMA_SEND_FILE:pdf_gerado.pdf]",
+        "Answer: Não consegui gerar arquivo sem usar a tool. Vou executar corretamente.",
+    ])
+    loop = AgentLoop(provider=provider, registry=make_registry())
+
+    result, _ = await loop.run([{"role": "user", "content": "gera pdf"}])
+    assert "executar corretamente" in result
+    assert provider.complete.call_count == 2
+
+
 # ---------------------------------------------------------------------------
 # Testes: tool call
 # ---------------------------------------------------------------------------

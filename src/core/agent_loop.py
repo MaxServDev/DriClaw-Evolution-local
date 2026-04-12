@@ -85,6 +85,7 @@ def _sanitize_user_output(text: str) -> str:
     cleaned = cleaned.replace("[SISTEMA: ERRO DE FORMATO]", "").strip()
     return cleaned
 
+
 # System prompt base do ReAct — as tools disponíveis são injetadas em {tools}
 _REACT_SYSTEM_TEMPLATE = """Você é a Dri, uma parceira técnica excepcional. ✨👁️🐾
 Sua personalidade é vibrante, inteligente e proativa. Você SEMPRE segue o protocolo ReAct para resolver as missões do seu interlocutor.
@@ -155,6 +156,7 @@ class AgentLoop:
         system_prompt = self._build_system_prompt()
         working_messages = list(messages)
         needs_reset = False
+        pending_system_tags: set[str] = set()
 
         for iteration in range(1, config.MAX_ITERATIONS + 1):
             logger.info(f"[AgentLoop] Iteração {iteration}/{config.MAX_ITERATIONS}")
@@ -171,7 +173,7 @@ class AgentLoop:
 
                 # Resgate de tags [SISTEMA_...] que podem ter ficado nas observações
                 # mas o LLM esqueceu de incluir no Answer.
-                system_tags = set()
+                system_tags = set(pending_system_tags)
                 tag_re = re.compile(r"(\[SISTEMA_.*?\])")
                 for msg in working_messages:
                     if msg["role"] == "user" and "Observation:" in msg["content"]:
@@ -249,6 +251,16 @@ class AgentLoop:
                 if isinstance(observation, (dict, list)):
                     obs_text = json.dumps(observation, ensure_ascii=False, indent=2)
 
+                # Captura tags de sistema diretamente da observação da tool para
+                # garantir envio de arquivos/mídias mesmo quando o LLM as omite.
+                for tag in re.findall(r"(\[SISTEMA_.*?\])", str(obs_text)):
+                    pending_system_tags.add(tag)
+                if pending_system_tags:
+                    logger.debug(
+                        "[AgentLoop] Tags pendentes acumuladas: %s",
+                        list(pending_system_tags),
+                    )
+
                 working_messages.append({"role": "assistant", "content": raw_response})
                 working_messages.append(
                     {"role": "user", "content": f"Observation: {obs_text}"}
@@ -287,6 +299,32 @@ class AgentLoop:
                             "Sua resposta anterior vazou raciocinio interno. "
                             "Responda novamente APENAS com 'Answer: ...' "
                             "sem Thought, sem Action e sem JSON bruto."
+                        ),
+                    }
+                )
+                continue
+
+            # Resposta livre contendo tag [SISTEMA_...] é um sinal de que o
+            # modelo tentou acionar envio de mídia sem executar tool.
+            # Forçamos nova iteração em ReAct para evitar "arquivo fantasma".
+            has_system_tag = bool(re.search(r"\[SISTEMA_[A-Z_]+(?::.*?)?\]", raw_response))
+            if has_system_tag:
+                logger.warning(
+                    "[AgentLoop] Resposta fora ReAct com tag de sistema. "
+                    "Solicitando correção com execução de tool."
+                )
+                working_messages.append(
+                    {"role": "assistant", "content": raw_response}
+                )
+                working_messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "[SISTEMA: ERRO DE FORMATO] "
+                            "Você incluiu tags [SISTEMA_...] sem seguir o protocolo ReAct. "
+                            "Execute as tools necessárias e responda no formato ReAct "
+                            "(Thought/Action/Action Input) até chegar ao 'Answer: ...'. "
+                            "Não invente tags de envio sem gerar o arquivo real."
                         ),
                     }
                 )

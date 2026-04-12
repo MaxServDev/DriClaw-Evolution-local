@@ -4,6 +4,7 @@ Facade central: orquestra o pipeline completo
 Input → Memory → Skills → AgentLoop → Output.
 """
 import logging
+import os
 
 from google.api_core import exceptions
 
@@ -209,6 +210,11 @@ class AgentController:
                 for path in file_matches:
                     # Convertê back para Windows paths se necessário
                     clean_path = path.strip().replace('/', '\\')
+                    # Se vier apenas nome de arquivo, tenta resolver em TMP_DIR.
+                    if not os.path.isabs(clean_path) and not os.path.exists(clean_path):
+                        candidate = os.path.join(config.TMP_DIR, clean_path)
+                        if os.path.exists(candidate):
+                            clean_path = candidate
                     logger.info(f"[Controller] Disparando envio de arquivo: {clean_path}")
                     # Determinar mediatype baseado na extensão
                     file_ext = clean_path.lower().split('.')[-1] if '.' in clean_path else ''
