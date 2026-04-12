@@ -1,0 +1,3 @@
+# tests/integration/.gitkeep
+# Pasta reservada para payloads de teste de integração (curl / Postman).
+# Ver seção 2.11 do architecture-whatsapp.md para os casos de uso.

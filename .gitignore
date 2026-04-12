@@ -1,0 +1,27 @@
+# Ambiente e secrets
+.env
+.env.*
+.venv/
+env_backups/
+*.json
+token.json
+
+# Runtime (gerado automaticamente)
+data/
+tmp/
+*.log
+*.db-shm
+*.db-wal
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.mypy_cache/
+main.log*
