@@ -62,20 +62,34 @@ class GoogleGmailTool(BaseTool):
         """Inicializa o serviço do Gmail usando OAuth2."""
         token_path = os.path.join(config.BASE_DIR, "token.json")
         creds = None
+        self._auth_required = False
 
         if os.path.exists(token_path):
             try:
-                creds = Credentials.from_authorized_user_file(token_path, config.GOOGLE_API_SCOPES)
+                creds = Credentials.from_authorized_user_file(
+                    token_path, config.GOOGLE_API_SCOPES
+                )
                 if creds and creds.expired and creds.refresh_token:
                     logger.info("[GoogleGmailTool] Renovando token...")
                     creds.refresh(Request())
                     with open(token_path, 'w') as token:
                         token.write(creds.to_json())
             except Exception as e:
-                logger.error(f"[GoogleGmailTool] Erro ao carregar token.json: {e}")
+                error_str = str(e).lower()
+                if "invalid_grant" in error_str or "revoked" in error_str:
+                    logger.warning(
+                        "[GoogleGmailTool] Token revogado — "
+                        "re-autenticação necessária."
+                    )
+                    self._auth_required = True
+                else:
+                    logger.error(
+                        f"[GoogleGmailTool] Erro ao carregar token.json: {e}"
+                    )
                 creds = None
 
         if creds:
+            self._auth_required = False
             return build('gmail', 'v1', credentials=creds)
 
         logger.warning("[GoogleGmailTool] Credenciais não encontradas.")
@@ -101,7 +115,22 @@ class GoogleGmailTool(BaseTool):
             self.service = self._get_service()
 
         if not self.service:
-            return {"error": "Serviço do Gmail não inicializado. Verifique a autenticação e certifique-se de ter rodado 'scripts/auth_all.py' no servidor."}
+            auth_url = (
+                f"{config.PUBLIC_BASE_URL}/auth/google"
+            )
+            if getattr(self, "_auth_required", False):
+                return {
+                    "error": (
+                        f"Token Google revogado. Clique no link para "
+                        f"re-autenticar: {auth_url}"
+                    )
+                }
+            return {
+                "error": (
+                    f"Serviço do Gmail não inicializado. "
+                    f"Re-autentique em: {auth_url}"
+                )
+            }
 
         # Extrai action e loga a chamada
         action = kwargs.get("action", "list")

@@ -12,12 +12,15 @@ SCOPES = config.GOOGLE_API_SCOPES
 
 def main():
     creds = None
-    token_path = 'token.json'
-    creds_path = 'google_drive_oauth.json' # O arquivo com o Client Secret do Google
+    token_path = os.path.join(config.BASE_DIR, 'token.json')
+    creds_path = os.path.join(config.BASE_DIR, 'google_drive_oauth.json')
 
     if not os.path.exists(creds_path):
-        print(f"ERRO: Arquivo '{creds_path}' não encontrado!")
-        print("Por favor, garanta que o arquivo JSON de credenciais do Google Cloud está na raiz do projeto como 'credentials.json'.")
+        print(f"ERRO: Arquivo não encontrado: {creds_path}")
+        print(
+            "Por favor, baixe o arquivo de credenciais OAuth no Google Cloud Console "
+            "e salve-o como 'google_drive_oauth.json' na raiz do projeto."
+        )
         return
 
     flow = InstalledAppFlow.from_client_secrets_file(creds_path, SCOPES)

@@ -107,6 +107,20 @@ MAX_ITERATIONS: int = int(os.environ.get("MAX_ITERATIONS", "5"))
 GOOGLE_DRIVE_API_KEY: str = os.environ.get("GOOGLE_DRIVE_API_KEY", "")
 GOOGLE_DRIVE_FOLDER_ID: str = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
 
+# URL pública do servidor (usada para gerar o link de re-autenticação OAuth2).
+# Em produção com Cloudflare Tunnel, defina PUBLIC_BASE_URL no .env.
+# Exemplo: PUBLIC_BASE_URL=https://dri.seudominio.com
+PUBLIC_BASE_URL: str = os.environ.get(
+    "PUBLIC_BASE_URL",
+    f"http://localhost:{WEBHOOK_PORT}",
+)
+
+# URL de callback OAuth2 (deve estar registrada no Google Cloud Console)
+GOOGLE_AUTH_CALLBACK_URL: str = os.environ.get(
+    "GOOGLE_AUTH_CALLBACK_URL",
+    f"{PUBLIC_BASE_URL}/auth/google/callback",
+)
+
 # Unified Scopes for Google OAuth2
 GOOGLE_API_SCOPES = [
     'https://www.googleapis.com/auth/gmail.modify',

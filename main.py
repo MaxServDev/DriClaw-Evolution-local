@@ -1,9 +1,13 @@
 import logging
 import json
+import glob
 import hmac
 import hashlib
+import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Header, Request, Response, HTTPException
+from fastapi.responses import HTMLResponse, RedirectResponse
+from google_auth_oauthlib.flow import Flow
 import config
 from config import validate_config
 from src.interface.evolution_client import EvolutionApiClient
@@ -199,6 +203,103 @@ async def webhook_whatsapp(
 @app.get("/health")
 async def health():
     return {"status": "ok", "agent": "DriClaw"}
+
+
+@app.get("/auth/google")
+async def auth_google_start():
+    """Inicia o fluxo OAuth2 do Google. Redireciona para a tela de login."""
+    files = glob.glob(
+        os.path.join(config.BASE_DIR, "client_secret_*.json")
+    )
+    if not files:
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Arquivo client_secret_*.json não encontrado na raiz do "
+                "projeto. Faça o download no Google Cloud Console."
+            ),
+        )
+    flow = Flow.from_client_secrets_file(
+        files[0],
+        scopes=config.GOOGLE_API_SCOPES,
+        redirect_uri=config.GOOGLE_AUTH_CALLBACK_URL,
+    )
+    auth_url, state = flow.authorization_url(
+        access_type="offline",
+        include_granted_scopes="true",
+        prompt="consent",
+    )
+    logger.info(f"[GoogleAuth] Fluxo OAuth2 iniciado. state={state[:8]}...")
+    return RedirectResponse(auth_url)
+
+
+@app.get("/auth/google/callback")
+async def auth_google_callback(request: Request):
+    """Callback OAuth2: salva o token e notifica o admin via WhatsApp."""
+    code = request.query_params.get("code")
+    state = request.query_params.get("state")
+    if not code:
+        raise HTTPException(
+            status_code=400, detail="Parâmetro 'code' ausente no callback."
+        )
+
+    files = glob.glob(
+        os.path.join(config.BASE_DIR, "client_secret_*.json")
+    )
+    if not files:
+        raise HTTPException(
+            status_code=500,
+            detail="client_secret_*.json não encontrado no servidor.",
+        )
+
+    flow = Flow.from_client_secrets_file(
+        files[0],
+        scopes=config.GOOGLE_API_SCOPES,
+        redirect_uri=config.GOOGLE_AUTH_CALLBACK_URL,
+        state=state,
+    )
+    flow.fetch_token(code=code)
+    creds = flow.credentials
+
+    token_path = os.path.join(config.BASE_DIR, "token.json")
+    with open(token_path, "w") as f:
+        f.write(creds.to_json())
+    logger.info("[GoogleAuth] Novo token.json salvo com sucesso.")
+
+    # Recarrega o serviço em todas as tools Google registradas
+    google_tool_names = [
+        "google_gmail", "google_drive",
+        "google_calendar", "google_contacts",
+    ]
+    for name in google_tool_names:
+        tool = registry.get(name)
+        if tool and hasattr(tool, "_get_service"):
+            tool.service = tool._get_service()
+            logger.info(f"[GoogleAuth] Serviço recarregado: {name}")
+
+    # Notifica o admin via WhatsApp
+    admin_number = (
+        config.WHATSAPP_ALLOWED_NUMBERS[0]
+        if config.WHATSAPP_ALLOWED_NUMBERS
+        else None
+    )
+    if admin_number:
+        await evo_client.send_text(
+            admin_number,
+            "✅ *Autenticação Google concluída!* Token renovado. "
+            "Todos os serviços (Gmail, Drive, Agenda, Contatos) estão "
+            "de volta online.",
+        )
+
+    return HTMLResponse(
+        content=(
+            "<html><body style='font-family:sans-serif;text-align:center;"
+            "padding:40px'>"
+            "<h2>✅ Autenticação concluída!</h2>"
+            "<p>Pode fechar esta aba. A Dri já foi notificada.</p>"
+            "</body></html>"
+        )
+    )
 
 
 if __name__ == "__main__":
