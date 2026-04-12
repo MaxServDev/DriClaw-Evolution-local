@@ -40,7 +40,7 @@ class GoogleGmailTool(BaseTool):
             from src.memory.tool_cache_repo import ToolCacheRepository
             self._cache_repo = ToolCacheRepository()
         except ImportError:
-            self._cache_repo = None # Fallback se não houver cache
+            self._cache_repo = None  # Fallback se não houver cache
 
     async def _retry_with_backoff(self, func, max_retries: int = 3, base_delay: float = 1.0):
         """Retry logic com exponential backoff para falhas transitórias."""

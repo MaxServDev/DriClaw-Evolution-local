@@ -1,6 +1,6 @@
 """
-config.py — DriClaw
-Carrega variáveis de ambiente e valida as obrigatórias antes do startup.
+config.py â€” DriClaw
+Carrega variÃ¡veis de ambiente e valida as obrigatÃ³rias antes do startup.
 """
 import os
 import json
@@ -11,11 +11,11 @@ load_dotenv()
 
 logger = logging.getLogger(__name__)
 
-# Diretório raiz do projeto
+# DiretÃ³rio raiz do projeto
 BASE_DIR: str = os.path.dirname(os.path.abspath(__file__))
 
 # ---------------------------------------------------------------------------
-# Variáveis obrigatórias — ausência provoca falha imediata no startup
+# VariÃ¡veis obrigatÃ³rias â€” ausÃªncia provoca falha imediata no startup
 # ---------------------------------------------------------------------------
 REQUIRED_VARS = [
     "EVOLUTION_API_URL",
@@ -31,15 +31,15 @@ REQUIRED_VARS = [
 
 
 def validate_config() -> None:
-    """Verifica se todas as variáveis obrigatórias estão definidas no .env.
+    """Verifica se todas as variÃ¡veis obrigatÃ³rias estÃ£o definidas no .env.
     Deve ser a PRIMEIRA chamada em main.py.
     """
     missing = [v for v in REQUIRED_VARS if not os.environ.get(v)]
     if missing:
         raise EnvironmentError(
-            f"[DriClaw] Variáveis obrigatórias ausentes no .env: {', '.join(missing)}"
+            f"[DriClaw] VariÃ¡veis obrigatÃ³rias ausentes no .env: {', '.join(missing)}"
         )
-    logger.info("[DriClaw] Configuração validada com sucesso.")
+    logger.info("[DriClaw] ConfiguraÃ§Ã£o validada com sucesso.")
 
 
 # ---------------------------------------------------------------------------
@@ -56,18 +56,18 @@ EVOLUTION_HTTP_MAX_RETRIES: int = int(
     os.environ.get("EVOLUTION_HTTP_MAX_RETRIES", "3")
 )
 
-# Lista de números autorizados (E.164 sem o @s.whatsapp.net)
+# Lista de nÃºmeros autorizados (E.164 sem o @s.whatsapp.net)
 WHATSAPP_ALLOWED_NUMBERS: list[str] = [
     n.strip()
     for n in os.environ.get("WHATSAPP_ALLOWED_NUMBERS", "").split(",")
     if n.strip()
 ]
 
-# Workaround para contornar LIDs da EvolutionAPI: mapeia um LID único para um JID real (ex: {"LID": "5511..."})
+# Workaround para contornar LIDs da EvolutionAPI: mapeia um LID Ãºnico para um JID real (ex: {"LID": "5511..."})
 try:
     WHATSAPP_LID_MAPPING: dict[str, str] = json.loads(os.environ.get("WHATSAPP_LID_MAPPING", "{}"))
 except Exception as e:
-    logger.warning(f"[Config] Falha ao carregar WHATSAPP_LID_MAPPING (JSON inválido): {e}")
+    logger.warning(f"[Config] Falha ao carregar WHATSAPP_LID_MAPPING (JSON invÃ¡lido): {e}")
     WHATSAPP_LID_MAPPING = {}
 
 # ---------------------------------------------------------------------------
@@ -91,7 +91,7 @@ TAVILY_API_KEY: str = os.environ.get("TAVILY_API_KEY", "").strip()
 NEWSDATA_API_KEY: str = os.environ.get("NEWSDATA_API_KEY", "")
 
 # ---------------------------------------------------------------------------
-# Memória
+# MemÃ³ria
 # ---------------------------------------------------------------------------
 DB_PATH: str = os.path.join(BASE_DIR, os.environ.get("DB_PATH", "data/driclaw.db"))
 MEMORY_WINDOW_SIZE: int = int(os.environ.get("MEMORY_WINDOW_SIZE", "20"))
@@ -107,8 +107,8 @@ MAX_ITERATIONS: int = int(os.environ.get("MAX_ITERATIONS", "5"))
 GOOGLE_DRIVE_API_KEY: str = os.environ.get("GOOGLE_DRIVE_API_KEY", "")
 GOOGLE_DRIVE_FOLDER_ID: str = os.environ.get("GOOGLE_DRIVE_FOLDER_ID", "")
 
-# URL pública do servidor (usada para gerar o link de re-autenticação OAuth2).
-# Em produção com Cloudflare Tunnel, defina PUBLIC_BASE_URL no .env.
+# URL pÃºblica do servidor (usada para gerar o link de re-autenticaÃ§Ã£o OAuth2).
+# Em produÃ§Ã£o com Cloudflare Tunnel, defina PUBLIC_BASE_URL no .env.
 # Exemplo: PUBLIC_BASE_URL=https://dri.seudominio.com
 PUBLIC_BASE_URL: str = os.environ.get(
     "PUBLIC_BASE_URL",
@@ -139,7 +139,7 @@ TMP_DIR: str = os.path.join(BASE_DIR, os.environ.get("TMP_DIR", "tmp"))
 SKILLS_DIR: str = os.path.join(BASE_DIR, os.environ.get("SKILLS_DIR", ".agents/skills"))
 
 # ---------------------------------------------------------------------------
-# Timezone & Localização
+# Timezone & LocalizaÃ§Ã£o
 # ---------------------------------------------------------------------------
 TIMEZONE: str = os.environ.get("TIMEZONE", "America/Sao_Paulo")
 
@@ -147,4 +147,3 @@ TIMEZONE: str = os.environ.get("TIMEZONE", "America/Sao_Paulo")
 # Rotinas Proativas
 # ---------------------------------------------------------------------------
 ROUTINES_POLLING_INTERVAL: int = int(os.environ.get("ROUTINES_POLLING_INTERVAL", 10))
-
