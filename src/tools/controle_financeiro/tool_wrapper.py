@@ -20,6 +20,7 @@ from src.tools.controle_financeiro.lancamentos import (
     excluir_lancamentos_lote,
     excluir_por_descricao_mes,
     listar_lancamentos,
+    mark_paid_lote,
     registrar_lancamento,
     registrar_lancamentos_lote,
 )
@@ -43,6 +44,8 @@ class ControleFinanceiroTool(BaseTool):
     name = "controle_financeiro"
     description = (
         "Gerencia finanças (despesas, receitas, contas a pagar, orçamentos). Ações (parâmetro 'action'):\n"
+        "- 'list_pending': alias para listar contas a pagar (despesas pendentes)\n"
+        "- 'list_by_period': alias para listar por período\n"
         "- 'registrar_lancamento': reqs (descricao, valor, tipo, data), opcionais(status, categoria_nome, conta_nome, recorrencia_meses, data_pagamento YYYY-MM-DD)\n"
         "- 'registrar_lancamentos_lote': req (lancamentos: list[dict]), onde cada dict tem a estrutura do registrar_lancamento\n"
         "- 'listar_lancamentos': opcionais(data_inicio YYYY-MM-DD, data_fim YYYY-MM-DD, status, categoria_nome, descricao). Retorna campo 'data' (vencimento) e 'data_pagamento' (quando foi pago, null se pendente)\n"
@@ -58,6 +61,9 @@ class ControleFinanceiroTool(BaseTool):
         "- 'resumo_mensal': req (mes YYYY-MM)\n"
         "- 'mark_paid': req (id), opcional(data_pagamento YYYY-MM-DD) — marca "
         "lançamento como pago (data_pagamento=hoje se não informada)\n"
+        "- 'mark_paid_lote': opcional(ids: list[int]) OU filtros(data_inicio, "
+        "data_fim, tipo, status, categoria_nome, descricao), opcional("
+        "data_pagamento YYYY-MM-DD)\n"
     )
 
     def __init__(self):
@@ -77,6 +83,12 @@ class ControleFinanceiroTool(BaseTool):
         kwargs["user_id"] = user_id
 
         try:
+            if action == "list_pending":
+                kwargs.setdefault("status", "pendente")
+                kwargs.setdefault("tipo", "despesa")
+                return _safe_call(listar_lancamentos, kwargs)
+            elif action == "list_by_period":
+                return _safe_call(listar_lancamentos, kwargs)
             if action == "registrar_lancamento":
                 return _safe_call(registrar_lancamento, kwargs)
             elif action == "registrar_lancamentos_lote":
@@ -104,10 +116,14 @@ class ControleFinanceiroTool(BaseTool):
             elif action == "resumo_mensal":
                 return _safe_call(resumo_mensal, kwargs)
             elif action == "mark_paid":
+                if kwargs.get("ids"):
+                    return _safe_call(mark_paid_lote, kwargs)
                 kwargs["status"] = "pago"
                 return _safe_call(
                     editar_lancamento, kwargs
                 )
+            elif action == "mark_paid_lote":
+                return _safe_call(mark_paid_lote, kwargs)
             else:
                 return {"error": f"Ação {action} desconhecida."}
         except Exception as e:

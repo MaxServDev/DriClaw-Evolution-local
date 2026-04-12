@@ -10,6 +10,7 @@ token.json
 data/
 tmp/
 *.log
+database/*.db
 *.db-shm
 *.db-wal
 

@@ -174,6 +174,7 @@ class WhatsAppInputHandler:
             return None
 
         remote_jid: str = key.get("remoteJid", "")
+        raw_remote_jid = remote_jid
 
         # ── Guard 4: Apenas mensagens diretas (DM) ──────────────────────────
         if "@g.us" in remote_jid:
@@ -218,18 +219,59 @@ class WhatsAppInputHandler:
         from src.memory.user_repo import UserRepository
         repo = UserRepository()
         user_info = await repo.get_user(user_id)
+        raw_lid = raw_remote_jid.split("@", 1)[0] if raw_remote_jid.endswith("@lid") else None
+
+        async def _sync_lid_if_needed() -> None:
+            """Sincroniza whatsapp_lid automaticamente quando vier no webhook."""
+            if not raw_lid or not user_info:
+                return
+
+            current_lid = user_info.get("whatsapp_lid")
+            if current_lid == raw_lid:
+                return
+
+            ok = await repo.create_user(
+                phone_number=user_id,
+                name=user_info.get("name") or f"Convidado {user_id[-4:]}",
+                is_admin=bool(user_info.get("is_admin")),
+                is_active=bool(user_info.get("is_active")),
+                whatsapp_lid=raw_lid,
+            )
+            if ok:
+                logger.info("[Input] LID sincronizado automaticamente para %s", user_id)
+            else:
+                logger.warning("[Input] Falha ao sincronizar LID para %s", user_id)
 
         if not user_info:
             # Bootstrap: Se o usuário está no .env antigo, converte-o para Admin no DB.
             if user_id in config.WHATSAPP_ALLOWED_NUMBERS:
                 logger.info(f"[Input] Fazendo bootstrap do admin {user_id} para o banco de dados.")
                 await repo.create_user(user_id, name="Admin", is_admin=True, is_active=True)
+                user_info = await repo.get_user(user_id)
+                await _sync_lid_if_needed()
             else:
-                # ── NOVO: Notificar Admin sobre ID desconhecido ────────────────────
-                logger.warning(f"[Input] Usuário desconhecido detectado: {user_id}. Notificando Admin.")
+                logger.warning(
+                    "[Input] Usuário desconhecido detectado: %s. "
+                    "Criando pendente e aguardando aprovação do admin.",
+                    user_id,
+                )
+
+                # Cria usuário pendente/inativo para fluxo de aprovação.
+                pending_name = f"Convidado {user_id[-4:]}"
+                await repo.create_user(
+                    phone_number=user_id,
+                    name=pending_name,
+                    is_admin=False,
+                    is_active=False,
+                    whatsapp_lid=raw_lid,
+                )
+
                 # Tenta extrair texto para dar contexto ao Admin
                 message_obj = data.get("message", {})
-                sample_text = message_obj.get("conversation") or message_obj.get("extendedTextMessage", {}).get("text", "[Mídia/Outro]")
+                sample_text = (
+                    message_obj.get("conversation")
+                    or message_obj.get("extendedTextMessage", {}).get("text", "[Mídia/Outro]")
+                )
 
                 # Identificar um Admin válido (preferencialmente um número de telefone real)
                 admin_number = None
@@ -244,20 +286,23 @@ class WhatsAppInputHandler:
                     # Garantir que o admin_number seja um JID completo para envio
                     admin_jid = admin_number if "@" in admin_number else f"{admin_number}@s.whatsapp.net"
 
-                    # Se o ID detectado for um LID, avisamos com o sufixo para facilitar
-                    display_id = f"{user_id}@lid" if remote_jid and remote_jid.endswith("@lid") else user_id
+                    # Exibe referência amigável para aprovação manual
+                    display_id = f"{raw_lid}@lid" if raw_lid else user_id
                     alert = (
-                        f"🔔 *Novo ID Detectado!*\n"
-                        f"🔓 *ID:* `{display_id}`\n"
+                        f"🔔 *Novo contato aguardando aprovação*\n"
+                        f"📱 *Número:* {user_id}\n"
+                        f"🆔 *Origem:* `{display_id}`\n"
                         f"📝 *Mensagem:* \"{sample_text}\"\n\n"
-                        f"Para vincular esse acesso a um usuário existente, me diga:\n"
-                        f"*Vincule o ID {display_id} ao telefone [numero]*"
+                        f"Para aprovar acesso: \n"
+                        f"*Dri, altere o status do usuário {user_id} para ativo*\n"
+                        f"Para manter bloqueado, não faça nada."
                     )
-                    # Envia alerta via EvolutionClient
                     await self._client.send_text(admin_jid, alert)
 
+                # Desconhecido sempre bloqueado até aprovação explícita.
                 return None
         else:
+            await _sync_lid_if_needed()
             if not user_info.get("is_active", 0):
                 logger.warning(f"[Input] WARN: usuário inativo no banco de dados — descartado: {user_id}")
                 return None

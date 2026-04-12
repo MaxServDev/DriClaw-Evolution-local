@@ -113,7 +113,7 @@ def registrar_lancamento(user_id: str, descricao: str, valor: float, tipo: str, 
         )
 
         conta_row = conn.execute("SELECT id FROM contas WHERE user_id = ? AND nome LIKE ?", (user_id, f"%{conta_nome}%",)).fetchone()
-        conta_id = conta_row['id'] if conta_row else 1 # Ideal is select primary default
+        conta_id = conta_row['id'] if conta_row else 1  # Ideal is select primary default
 
         ids = []
         for i in range(max(1, recorrencia_meses)):
@@ -227,6 +227,70 @@ def listar_lancamentos(user_id: str, data_inicio: Optional[str] = None, data_fim
             "resultados": [dict(r) for r in rows]
         }
 
+
+def mark_paid_lote(
+    user_id: str,
+    ids: Optional[list[int]] = None,
+    data_pagamento: Optional[str] = None,
+    data_inicio: Optional[str] = None,
+    data_fim: Optional[str] = None,
+    tipo: Optional[str] = None,
+    status: Optional[str] = "pendente",
+    categoria_nome: Optional[str] = None,
+    descricao: Optional[str] = None,
+    max_itens: int = 200,
+) -> dict:
+    """Marca vários lançamentos como pagos.
+
+    Fluxo:
+    - Se `ids` vier preenchido, usa os IDs informados.
+    - Se `ids` não vier, busca por filtros usando `listar_lancamentos`.
+    """
+    target_ids: list[int] = []
+
+    if ids:
+        target_ids = [int(i) for i in ids if i is not None]
+    else:
+        query = listar_lancamentos(
+            user_id=user_id,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+            status=status,
+            categoria_nome=categoria_nome,
+            descricao=descricao,
+            tipo=tipo,
+        )
+        rows = query.get("resultados", [])[: max(1, int(max_itens))]
+        target_ids = [int(r["id"]) for r in rows if r.get("id") is not None]
+
+    if not target_ids:
+        return {
+            "status": "vazio",
+            "mensagem": "Nenhum lançamento encontrado para marcar como pago.",
+            "ids_marcados": [],
+            "total_marcados": 0,
+        }
+
+    resultados = []
+    for num_id in target_ids:
+        res = editar_lancamento(
+            user_id=user_id,
+            id=num_id,
+            status="pago",
+            data_pagamento=data_pagamento,
+        )
+        resultados.append({"id": num_id, "status": res.get("status")})
+
+    sucesso = [r for r in resultados if r.get("status") == "sucesso"]
+    erro = [r for r in resultados if r.get("status") != "sucesso"]
+    return {
+        "status": "sucesso" if sucesso else "erro",
+        "ids_marcados": [r["id"] for r in sucesso],
+        "total_marcados": len(sucesso),
+        "total_erros": len(erro),
+        "erros": erro,
+    }
+
 def editar_lancamento(user_id: str, id: int, descricao: Optional[str] = None, valor: Optional[float] = None, data: Optional[str] = None, status: Optional[str] = None, categoria_nome: Optional[str] = None, conta_nome: Optional[str] = None, data_pagamento: Optional[str] = None) -> dict:
     """Edita campos basicos de um lançamento via ID."""
     id = int(id)
@@ -276,7 +340,7 @@ def editar_lancamento(user_id: str, id: int, descricao: Optional[str] = None, va
                 params.append(conta_row['id'])
 
         if not updates:
-             return {"status": "erro", "motivo": "Nenhuma alteração enviada"}
+            return {"status": "erro", "motivo": "Nenhuma alteração enviada"}
 
         query = f"UPDATE lancamentos SET {', '.join(updates)} WHERE id = ? AND user_id = ?"
         params.extend([id, user_id])
