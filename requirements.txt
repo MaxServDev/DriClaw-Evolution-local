@@ -1,4 +1,4 @@
-﻿aiofiles==24.1.0
+aiofiles==24.1.0
 aiohappyeyeballs==2.6.1
 aiohttp==3.13.3
 aiosignal==1.4.0
@@ -71,7 +71,7 @@ openpyxl==3.1.5
 packageurl-python==0.17.6
 packaging==26.0
 pandas==3.0.1
-pillow==12.1.1
+pillow==12.2.0
 pip-api==0.0.34
 pip-requirements-parser==32.0.1
 pip_audit==2.10.0
