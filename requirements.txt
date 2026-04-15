@@ -1,4 +1,4 @@
-﻿aiofiles==24.1.0
+aiofiles==24.1.0
 aiohappyeyeballs==2.6.1
 aiohttp==3.13.3
 aiosignal==1.4.0
@@ -99,7 +99,7 @@ pytest-asyncio==0.24.0
 python-dateutil==2.9.0.post0
 python-docx==1.2.0
 python-dotenv==1.2.2
-python-multipart==0.0.22
+python-multipart==0.0.26
 python-pptx==1.0.2
 pytz==2026.1.post1
 pywin32==311
