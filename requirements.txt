@@ -1,4 +1,4 @@
-﻿aiofiles==24.1.0
+aiofiles==24.1.0
 aiohappyeyeballs==2.6.1
 aiohttp==3.13.3
 aiosignal==1.4.0
@@ -53,7 +53,7 @@ jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 license-expression==30.4.4
 llvmlite==0.46.0
-lxml==6.0.2
+lxml==6.1.0
 markdown-it-py==4.0.0
 MarkupSafe==3.0.3
 mdurl==0.1.2
